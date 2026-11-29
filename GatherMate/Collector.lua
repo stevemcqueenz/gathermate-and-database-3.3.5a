@@ -251,6 +251,10 @@ function Collector:addItem(skill,what)
 	if GetMapInfo() == "ScarletEnclave" then return end
 	--self:GatherCompleted()
 	local zone = GetRealZoneText()
+	-- only record in zones GatherMate has data for. Unknown zones (e.g. the areas outside some
+	-- instance portals) all map to zone ID 0, a shared junk bucket where nodes from different
+	-- places mix and overwrite each other.
+	if GatherMate:GetZoneID(zone) == 0 then return end
 	local node_type = spells[skill]
 	if not node_type or not what then return end
 	-- db lock check

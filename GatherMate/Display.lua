@@ -767,7 +767,8 @@ function Display:UpdateMiniMap(force)
 	
 	-- update our zone info
 	zone = GetRealZoneText()
-	if not zone or zone == "" or not rawget(zoneData, zone) then 
+	-- (zone ID 0 is the shared bucket of unknown zones: nothing there belongs on this minimap)
+	if not zone or zone == "" or not rawget(zoneData, zone) or zoneData[zone][3] == 0 then
 		zone = nil
 		return 
 	end
@@ -864,6 +865,9 @@ function Display:UpdateWorldMap(force)
 
 	local zname = continentData[GetCurrentMapContinent()][GetCurrentMapZone()]
 	if not zname then clearpins(worldmapPins) return end -- player is not viewing a zone map of a continent
+	-- continent overview or a zone without data: these resolve to zone ID 0, the shared bucket of
+	-- unknown zones, whose nodes don't belong to this map
+	if zoneData[zname][3] == 0 then clearpins(worldmapPins) return end
 
 	if not rememberForce and lastDrawnWorldMap == zname then return end -- already drawn last time, and not forced
 
