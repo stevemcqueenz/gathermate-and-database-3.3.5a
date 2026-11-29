@@ -2,16 +2,22 @@
 local GatherMateData = LibStub("AceAddon-3.0"):NewAddon("GatherMate_Data")
 local GatherMate = LibStub("AceAddon-3.0"):GetAddon("GatherMate")
 
-local bcZones = {
-	[15] = true,
-	[18] = true,
-	[21] = true,
-	[22] = true,
-	[40] = true,
-	[47] = true,
-	[56] = true,
-	[58] = true,
-	[61] = true,
+local bcZones = { -- GatherMate zone IDs (Constants.lua zone_data)
+	[7] = true,  -- Azuremyst Isle
+	[15] = true, -- Blade's Edge Mountains
+	[18] = true, -- Shattrath City
+	[21] = true, -- Nagrand
+	[22] = true, -- Terokkar Forest
+	[23] = true, -- Eversong Woods
+	[24] = true, -- Silvermoon City
+	[33] = true, -- The Exodar
+	[40] = true, -- Hellfire Peninsula
+	[47] = true, -- Shadowmoon Valley
+	[51] = true, -- Bloodmyst Isle
+	[56] = true, -- Netherstorm
+	[57] = true, -- Ghostlands
+	[58] = true, -- Zangarmarsh
+	[65] = true, -- Isle of Quel'Danas (was 61, which is Searing Gorge)
 }
 local wrathZones = {
 	[66] = true,
