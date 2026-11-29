@@ -66,8 +66,8 @@ them, not a blanket "X can also be Y" guess.
 1. Copy `GatherMate/` and `GatherMate_Data/` into your client's `Interface/AddOns/`.
 2. Enable both on the character-select **AddOns** screen.
 3. In-game: `/gathermate` → **Import** tab → enable **GatherMate_Data**, pick a style
-   (**Replace** for a clean import, **Merge** to keep your own finds), optionally tick
-   **Expansion only** + choose Vanilla / TBC / WotLK, then **Import**.
+   (**Overwrite** for a clean import, **Merge** to keep your own finds), optionally tick
+   **Expansion Data Only** + choose The Burning Crusade or Wrath of the Lich King), then **Import**.
 4. Open the world map — every herb, vein, and treasure on your realm is now pinned.
 
 ## How it's generated
