@@ -242,15 +242,14 @@ local lastNode = ""
 local lastNodeCoords = 0
 
 function Collector:addItem(skill,what)
-	local x, y = GetPlayerMapPosition("player")
-	if x == 0 and y == 0 then return end
-
 	-- Temporary fix, the map "ScarletEnclave" and "EasternPlaguelands"
 	-- both have the same English display name as "Eastern Plaguelands"
 	-- so we ignore the new Death Knight starting zone for now.
 	if GetMapInfo() == "ScarletEnclave" then return end
+	-- zone and position, converted to the normal zone on patch-M cave/start maps
+	local zone, x, y = GatherMate:GetPlayerZonePosition()
+	if not zone or (x == 0 and y == 0) then return end
 	--self:GatherCompleted()
-	local zone = GetRealZoneText()
 	-- only record in zones GatherMate has data for. Unknown zones (e.g. the areas outside some
 	-- instance portals) all map to zone ID 0, a shared junk bucket where nodes from different
 	-- places mix and overwrite each other.

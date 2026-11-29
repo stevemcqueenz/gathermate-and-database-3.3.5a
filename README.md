@@ -61,13 +61,23 @@ under Display → "Minimap button" (or it can be hidden by other minimap-button 
 (`Iron Deposit (125)`, `Silver Vein (75)`, `Gold Vein (155)`) — the same way the server pools
 them, not a blanket "X can also be Y" guess.
 
+**Cave and starting-area maps (patch-M.mpq from Project Reforged)** — that map patch adds world
+maps for caves, mines and starting areas (Jasperlode Mine, Frostmane Hold, Northshire, …) and
+makes each of them its own zone. Without help, GatherMate prints a "missing data" line for each
+at login and treats them as unknown zones, so nodes inside caves vanish from the minimap and new
+finds there are lost. GatherMate now recognises those maps and treats them as a view of the normal
+zone they lie in: nodes are still stored under that zone, in its own coordinates, and are shown on
+the minimap and on the cave/start maps as well as on the normal zone map. Detection is per map: a
+map only counts if the client actually lists it, so without the patch nothing changes, and
+removing the patch later leaves your saved data as it is.
+
 ## Install
 
 1. Copy `GatherMate/` and `GatherMate_Data/` into your client's `Interface/AddOns/`.
 2. Enable both on the character-select **AddOns** screen.
 3. In-game: `/gathermate` → **Import** tab → enable **GatherMate_Data**, pick a style
    (**Overwrite** for a clean import, **Merge** to keep your own finds), optionally tick
-   **Expansion Data Only** + choose The Burning Crusade or Wrath of the Lich King), then **Import**.
+   **Expansion Data Only** + choose The Burning Crusade or Wrath of the Lich King, then **Import**.
 4. Open the world map — every herb, vein, and treasure on your realm is now pinned.
 
 ## How it's generated
