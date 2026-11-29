@@ -57,9 +57,27 @@ function GatherMateData:PerformMerge(dbs,style, zoneFilter)
 	GatherMate:SendMessage("GatherMateDataImport")
 	--GatherMate:CleanupDB()
 end
+--[[
+	Overwrite: empty the database before importing. With an expansion filter only that
+	expansion's zones are emptied, so the other expansions' nodes are kept.
+]]
+local function clearForImport(nodeType, zoneFilter)
+	if not zoneFilter then
+		GatherMate:ClearDB(nodeType)
+		return
+	end
+	if GatherMate.db.profile.dbLocks[nodeType] then return end -- same lock check as ClearDB
+	local db = GatherMate.gmdbs[nodeType]
+	local extra = GatherMateExtraDB and GatherMateExtraDB[nodeType]
+	for zoneID in pairs(zoneFilter) do
+		db[zoneID] = nil
+		if extra then extra[zoneID] = nil end
+	end
+end
+
 -- Insert mining data
 function GatherMateData:MergeMines(clear,zoneFilter)
-	if clear then GatherMate:ClearDB("Mining") end
+	if clear then clearForImport("Mining", zoneFilter) end
 	for zoneID, node_table in pairs(GatherMateDataMineDB) do
 		if zoneFilter and zoneFilter[zoneID] or not zoneFilter then
 			for coord, nodeID in pairs(node_table) do
@@ -80,7 +98,7 @@ end
 
 -- herbs
 function GatherMateData:MergeHerbs(clear,zoneFilter)
-	if clear then GatherMate:ClearDB("Herb Gathering") end
+	if clear then clearForImport("Herb Gathering", zoneFilter) end
 	for zoneID, node_table in pairs(GatherMateDataHerbDB) do
 		if zoneFilter and zoneFilter[zoneID] or not zoneFilter then
 			for coord, nodeID in pairs(node_table) do
@@ -101,7 +119,7 @@ end
 
 -- gases
 function GatherMateData:MergeGases(clear,zoneFilter)
-	if clear then GatherMate:ClearDB("Extract Gas") end
+	if clear then clearForImport("Extract Gas", zoneFilter) end
 	for zoneID, node_table in pairs(GatherMateDataGasDB) do
 		if zoneFilter and zoneFilter[zoneID] or not zoneFilter then
 			for coord, nodeID in pairs(node_table) do
@@ -113,7 +131,7 @@ end
 
 -- fish
 function GatherMateData:MergeFish(clear,zoneFilter)
-	if clear then GatherMate:ClearDB("Fishing") end
+	if clear then clearForImport("Fishing", zoneFilter) end
 	for zoneID, node_table in pairs(GatherMateDataFishDB) do
 		if zoneFilter and zoneFilter[zoneID] or not zoneFilter then
 			for coord, nodeID in pairs(node_table) do
@@ -123,7 +141,7 @@ function GatherMateData:MergeFish(clear,zoneFilter)
 	end
 end
 function GatherMateData:MergeTreasure(clear,zoneFilter)
-	if clear then GatherMate:ClearDB("Treasure") end
+	if clear then clearForImport("Treasure", zoneFilter) end
 	for zoneID, node_table in pairs(GatherMateDataTreasureDB) do
 		if zoneFilter and zoneFilter[zoneID] or not zoneFilter then
 			for coord, nodeID in pairs(node_table) do
