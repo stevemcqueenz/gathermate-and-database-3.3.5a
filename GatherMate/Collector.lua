@@ -6,6 +6,8 @@ local Display = nil
 -- prevSpell, curSpell are markers for what has been cast now and the lastcast
 -- gatherevents if a flag for wether we are listening to events
 local prevSpell, curSpell, foundTarget, gatherEvents, ga
+-- gam: "0" while a gas cloud may still be recorded from loot for the current cast, "1" once done
+local gam
 
 --[[
 Convert for 2.4 spell IDs
@@ -20,13 +22,19 @@ local openSpell = (GetSpellInfo(3365))
 local openNoTextSpell = (GetSpellInfo(22810))
 local pickSpell = (GetSpellInfo(1804))
 --[[
-Convert for 3.1.3 Item IDs to get the name for Gascloud Item´s
+Gas cloud loot: item ID -> the cloud it comes from. Read from the item link in the loot
+message, so it needs no item-cache lookup (which can return nothing at login) and works in
+every locale.
 ]]
-local Dampf = (GetItemInfo(37705)) or ""
-local Windig = (GetItemInfo(22572)) or ""
-local Sumpf = (GetItemInfo(22578)) or ""
-local Teufel = (GetItemInfo(22577)) or ""
-local Arkan = (GetItemInfo(22576)) or ""
+local gasLootClouds = {
+	[37705] = "Steam Cloud",   -- Crystallized Water
+	[22572] = "Windy Cloud",   -- Mote of Air
+	[22578] = "Swamp Gas",     -- Mote of Water
+	[22577] = "Felmist",       -- Mote of Shadow
+	[22576] = "Arcane Vortex", -- Mote of Mana
+}
+-- start of "You receive loot: %s." in the client's language, to ignore other players' loot
+local lootSelfPrefix = LOOT_ITEM_SELF and LOOT_ITEM_SELF:match("^(.-)%%s") or ""
 
 local spells = { -- spellname to "database name"
 	[miningSpell] = "Mining",
@@ -123,9 +131,10 @@ end
 	!! I have changed some places in this funktion and added with it mine is implemented funktion and this the gas seem, they an event UNIT_DIED have here are immediately processed.  Devil™ @malfurion
 ]]
 function Collector:GasBuffDetector(b,timestamp, eventType, srcGUID, srcName, srcFlags, dstGUID, dstName, dstFlags, spellId,spellName,spellSchool,auraType)
-	if foundTarget or (prevSpell and prevSpell ~= gasSpell) then return end	
+	if foundTarget or (prevSpell and prevSpell ~= gasSpell) then return end
 	if eventType == "SPELL_CAST_SUCCESS" and  spellName == gasSpell then
-	ga = gasSpell		
+		-- only our own extraction, not other players' nearby
+		if srcGUID == UnitGUID("player") then ga = gasSpell end
 	elseif eventType == "UNIT_DISSIPATES" and  ga == gasSpell then
 		foundTarget = true
 		self:addItem(ga,dstName)
@@ -136,35 +145,16 @@ end
 	This funktion analyzes the Loot and shows him to a gas occurence.
 ]]
 function Collector:Loot(eventl,was)
-	if ga ~= gasSpell then return	end	
-	if not was then return end
-	if eventl == "CHAT_MSG_LOOT" and ga == gasSpell  then			
-	if gam == "0" and strfind(was, Dampf) then		
-		foundTarget = true	
-	    Obj = NL["Steam Cloud"]
-		self:addItem(ga,Obj)		
-		gam = "1"			
-	elseif gam == "0" and  strfind(was, Windig) then
-		foundTarget = true		
-	    Obj = NL["Windy Cloud"]
-		self:addItem(ga,Obj)		
+	if ga ~= gasSpell or gam ~= "0" or not was then return end
+	-- our own loot only ("You receive loot: ..."); some locales put the item first, then skip the check
+	if lootSelfPrefix ~= "" and strfind(was, lootSelfPrefix, 1, true) ~= 1 then return end
+	-- which cloud: by the looted item's ID in its link
+	local itemID = tonumber(stringmatch(was, "|Hitem:(%d+)"))
+	local cloud = itemID and gasLootClouds[itemID]
+	if cloud then
+		foundTarget = true
+		self:addItem(ga, NL[cloud])
 		gam = "1"
-	elseif gam == "0" and  strfind(was, Sumpf) then
-		foundTarget = true	
-	    Obj = NL["Swamp Gas"]
-		self:addItem(ga,Obj)		
-		gam = "1"
-	elseif gam == "0" and  strfind(was, Teufel) then
-		foundTarget = true	
-	    Obj = NL["Felmist"]
-		self:addItem(ga,Obj)		
-		gam = "1"
-	elseif gam == "0" and  strfind(was, Arkan) then
-		foundTarget = true	
-	    Obj = NL["Arcane Vortex"]
-		self:addItem(ga,Obj)
-		gam = "1"	
-	end
 	end
 end
 --[[
