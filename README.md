@@ -61,9 +61,10 @@ under Display → "Minimap button" (or it can be hidden by other minimap-button 
 (`Iron Deposit (125)`, `Silver Vein (75)`, `Gold Vein (155)`) — the same way the server pools
 them, not a blanket "X can also be Y" guess.
 
-**Cave and starting-area maps (patch-M.mpq from Project Reforged)**
-Patch-M adds world maps for caves, mines and starting areas (Jasperlode Mine, Frostmane Hold, Northshire, …). This version of GatherMate recognises those maps. Nodes are shown on the new cave maps and on the normal zone map
-Without patch-M nothing changes. Removing patch-M later keeps your saved data as it is.
+**Optional support for patch-M.mpq from Project Reforged)**
+Patch-M adds a lot maps in the game(Jasperlode Mine, Frostmane Hold, Northshire, …). This version
+of GatherMate recognises those maps. Gathered nodes will be shown both in the new cave maps and on
+the normal zone map. Removing patch-M later keeps your saved data as it is.
 
 ## Install
 
