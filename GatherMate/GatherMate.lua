@@ -211,6 +211,41 @@ end
 function GatherMate:GetZoneID(zone)
 	return self.zoneData[zone][3]
 end
+
+--[[
+	Where the player is in GatherMate terms: zone name, and x, y in that zone's map coordinates.
+	Normally that is GetRealZoneText() and the position on the current map. On a cave or
+	starting-area map from patch-M.mpq (Project Reforged) the position is converted to the normal
+	zone the map lies in, so nodes are always stored and looked up under that zone.
+	Returns a nil zone when there is no usable zone, and 0, 0 when the position is unknown
+	(callers already treat 0, 0 as "no position").
+]]
+function GatherMate:GetPlayerZonePosition()
+	local zone = GetRealZoneText()
+	local x, y = GetPlayerMapPosition("player")
+	local pm = self.patchMaps[GetMapInfo() or ""]
+	if pm and (x ~= 0 or y ~= 0) then
+		-- the player is on a patch map: convert to its parent zone
+		x, y = x * pm.sx + pm.ox, y * pm.sy + pm.oy
+		if x < 0 or x >= 1 or y < 0 or y >= 1 then return pm.zone, 0, 0 end -- outside the parent zone
+		return pm.zone, x, y
+	elseif pm == false and (x ~= 0 or y ~= 0) then
+		return nil, 0, 0 -- the player is on a patch map with no 3.3.5a zone underneath
+	end
+	-- (a patch map with a 0, 0 position is only being browsed; fall through to the player's zone)
+	local parent = self.patchZoneNames[zone]
+	if parent then
+		-- the client puts us in a patch zone (e.g. inside a cave) but the current map is not the
+		-- patch map. The position is only usable if the map shown is the parent zone itself.
+		if self.continentData[GetCurrentMapContinent()][GetCurrentMapZone()] == parent then
+			return parent, x, y
+		end
+		return parent, 0, 0
+	elseif parent == false then
+		return nil, 0, 0
+	end
+	return zone, x, y
+end
 --[[
 	Add an item to the DB
 ]]

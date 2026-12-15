@@ -163,18 +163,97 @@ local zone_data = { -- {width, height, zoneID}
 local emptyZoneTbl = {0,0,0}
 setmetatable(zone_data, { __index = function(t, k) ChatFrame1:AddMessage("GatherMate is missing data for "..k); return emptyZoneTbl end })
 
+--[[
+	Outdoor maps added by patch-M.mpq from Project Reforged (Trimitor-style cave, micro-dungeon
+	and starting-area maps). The patch turns each of these into its own zone, so the client lists
+	them in GetMapZones() and switches the world map to them when you walk in.
+
+	GatherMate keeps storing every node under the normal 3.3.5a zone the map lies in, in that
+	zone's coordinates; these maps are only another view of the same data. Nothing is saved in
+	a patch map's own coordinates, so removing the patch later leaves the saved data untouched.
+
+	Format: [mapFile] = { parent zone mapFile, sx, ox, sy, oy }
+		parentX = mapX * sx + ox,  parentY = mapY * sy + oy
+	computed from the patch's WorldMapArea.dbc bounds and the stock bounds of the parent zone.
+	false = the map has no 3.3.5a zone underneath it (unreachable on the server); it is ignored.
+	A map only becomes active if the client actually lists it, so without the patch none of this
+	does anything.
+]]
+local patch_maps = {
+	Hyjal = false,
+	GMIsland = false,
+	Northshire = { "Elwynn", 0.2791116512, 0.3883553395, 0.2790282233, 0.2727268892 },
+	ColdridgeValley = { "DunMorogh", 0.1958544275, 0.1670896042, 0.1960659947, 0.6351523248 },
+	ShadowglenStart = { "Teldrassil", 0.2847792516, 0.4562192473, 0.2848374194, 0.2351136625 },
+	ValleyofTrialsStart = { "Durotar", 0.2553191666, 0.317572814, 0.2553191578, 0.5130023587 },
+	CampNaracheStart = { "Mulgore", 0.3438769851, 0.3532034423, 0.3436736011, 0.6727496148 },
+	DeathknellStart = { "Tirisfal", 0.241125093, 0.195942746, 0.24135537, 0.5200553837 },
+	SunstriderIsleStart = { "EversongWoods", 0.3248730964, 0.1818952253, 0.3248732278, 0.0634516838 },
+	AmmenValeStart = { "AzuremystIsle", 0.4467758801, 0.568577003, 0.4466616038, 0.2985416225 },
+	Fargodeepmine1_ = { "Elwynn", 0.0691476607, 0.3612004769, 0.0691269224, 0.7605763052 },
+	Fargodeepmine2_ = { "Elwynn", 0.0734693895, 0.3590396125, 0.0734473551, 0.7648967379 },
+	EchoRidgeMine3_ = { "Elwynn", 0.0803841555, 0.4501560613, 0.0803600473, 0.2421243871 },
+	GoldCoastQuarry4_ = { "Westfall", 0.0750000039, 0.2629761577, 0.0750000105, 0.441428633 },
+	JangolodeMine5_ = { "Westfall", 0.0791428613, 0.4131904513, 0.0791425892, 0.1708573062 },
+	ColdridgePass6_ = { "DunMorogh", 0.0670050795, 0.3161590516, 0.0670050778, 0.6526650156 },
+	TheGrizzledDen7_ = { "DunMorogh", 0.102639599, 0.3592555004, 0.1026395965, 0.437335061 },
+	FrostmaneHold8_ = { "DunMorogh", 0.0694179077, 0.1937102407, 0.0713881581, 0.4896557119 },
+	FrostmaneHovel9_ = { "DunMorogh", 0.0541096949, 0.2627082637, 0.0541096936, 0.7823106803 },
+	GnomereganEntrance10_ = { "DunMorogh", 0.1483223337, 0.1460212091, 0.1423041457, 0.2697877159 },
+	GolBolarQuarry11_ = { "DunMorogh", 0.0759410729, 0.6792037634, 0.075941071, 0.4902782333 },
+	NightWebsHollow12_ = { "Tirisfal", 0.0486860317, 0.2242507949, 0.0486860604, 0.5690178802 },
+	ScarletMonasteryEntrance13_ = { "Tirisfal", 0.0453643684, 0.8173362621, 0.04536437, 0.2949941018 },
+	BlackrockMountain14_ = { "BurningSteppes", 0.2432432492, 0.1688478027, 0.2433297556, 0.1504804937 },
+	BlackrockMountain15_ = { "BurningSteppes", 0.0870554786, 0.2998577633, 0.0870864388, 0.229882835 },
+	BlackrockMountain16_ = { "BurningSteppes", 0.2594676547, 0.123181579, 0.2595599103, 0.0283846361 },
+	DeadminesWestfall17_ = { "Westfall", 0.1285714353, 0.3497618766, 0.1285714465, 0.7092858132 },
+	Uldaman18_ = { "Badlands", 0.2261306533, 0.2691792949, 0.2261306311, 0.0394474286 },
+	JasperlodeMine19_ = { "Elwynn", 0.0931332555, 0.5708403378, 0.0931053236, 0.4516653707 },
+	Ogrimmar1_ = { "Ogrimmar", 0.258155343, 0.3446225528, 0.2580561516, 0.3651925444 },
+	ShadowthreadCave2_ = { "Teldrassil", 0.0942716888, 0.5252864165, 0.0942909761, 0.2346224678 },
+	FelRock3_ = { "Teldrassil", 0.0549133738, 0.5037217102, 0.0549246087, 0.4772154121 },
+	BanethilBarrowden4_ = { "Teldrassil", 0.0451737688, 0.4182478109, 0.045183011, 0.5744619015 },
+	BanethilBarrowden5_ = { "Teldrassil", 0.0746336716, 0.4084278433, 0.0746489411, 0.5597289365 },
+	PalemaneRock6_ = { "Mulgore", 0.0681284707, 0.2857248965, 0.0681284246, 0.5811426307 },
+	TheVentureCoMine7_ = { "Mulgore", 0.1442335801, 0.5578426655, 0.1442335831, 0.3395863928 },
+	BurningBladeCoven8_ = { "Durotar", 0.0503073321, 0.4168322033, 0.0503073324, 0.5114419806 },
+	TiragardeKeep10_ = { "Durotar", 0.0236408483, 0.5843971343, 0.0236408518, 0.5706854792 },
+	TiragardeKeep11_ = { "Durotar", 0.0236408483, 0.5843971343, 0.0236408518, 0.5706854792 },
+	SkullRock12_ = { "Durotar", 0.0510638333, 0.5043026585, 0.0510638316, 0.0646335489 },
+	TwilightsRun13_ = { "Silithus", 0.0724908677, 0.6821754692, 0.0724691907, 0.0968593321 },
+	TheSlitheringScar14_ = { "UngoroCrater", 0.1033783835, 0.4100225373, 0.1033783852, 0.7959460644 },
+	TheNoxiousLair15_ = { "Tanaris", 0.1086956596, 0.2856884276, 0.1086956522, 0.3836956522 },
+	TheGapingChasm16_ = { "Tanaris", 0.1282608784, 0.491847862, 0.1282608696, 0.6576086957 },
+	CavernsofTime17_ = { "Tanaris", 0.1605086727, 0.5717384642, 0.1605086617, 0.4523543648 },
+	CavernsofTime18_ = { "Tanaris", 0.1892753753, 0.5056159789, 0.1892753269, 0.4699275008 },
+	DustwindCave19_ = { "Durotar", 0.0487943296, 0.503073344, 0.0487943279, 0.2374704343 },
+	WailingCavernsBarrens20_ = { "Barrens", 0.0562500018, 0.4465871693, 0.0562442193, 0.3111933271 },
+	MaraudonOutside21_ = { "Desolace", 0.1334569142, 0.2553104187, 0.1334259948, 0.5677553982 },
+	MaraudonOutside22_ = { "Desolace", 0.1245642395, 0.2376251512, 0.1245353804, 0.5151610926 },
+	AmaniCatacombs1_ = { "Ghostlands", 0.0909090909, 0.5747475734, 0.0909091111, 0.2530300633 },
+	TidesHollow2_ = { "AzuremystIsle", 0.0921187382, 0.2134698226, 0.092095176, 0.6801228751 },
+	StillpineHold3_ = { "AzuremystIsle", 0.1166813361, 0.4292867539, 0.1166514913, 0.0793565425 },
+}
 
 -- empty continents include -1 for the universe, and 0 for eastern kingdoms (meta continents so to speak)
 local emptyCont = {}
 local continentList = setmetatable({ GetMapContinents() }, {__index = function() return emptyCont end})
 local zoneList = setmetatable({}, { __index = function() return emptyZoneTbl end})
+local mapFileToZone = {}   -- stock map file -> localized zone name, to resolve patch map parents
+local foundPatchMaps = {}  -- patch map file -> localized name the client lists it under
 for continent in pairs(continentList) do
 	local zones = { GetMapZones(continent) }
 	continentList[continent] = zones
 	for zone, name in pairs(zones) do
 		SetMapZoom(continent, zone)
 		local mapFile = GetMapInfo()
-		zoneList[name] = zone_data[mapFile]
+		if patch_maps[mapFile] ~= nil then
+			-- a patch-M map: not a zone of its own for GatherMate (and no "missing data" line)
+			foundPatchMaps[mapFile] = name
+		else
+			zoneList[name] = zone_data[mapFile]
+			mapFileToZone[mapFile] = name
+		end
 		if mapFile == "Elwynn" then continentList[continent][0] = "EasternKingdoms"
 		elseif mapFile == "Mulgore" then continentList[continent][0] = "Kalimdor"
 		elseif mapFile == "Hellfire" then continentList[continent][0] = "Expansion01"
@@ -188,9 +267,33 @@ specialZones[L["The North Sea"]] = true
 zoneList[L["The Frozen Sea"]] = zone_data["Northrend"]
 zoneList[L["The North Sea"]] = zone_data["Northrend"]
 
+-- Activate the patch-M maps the client actually has. activePatchMaps[mapFile] is the conversion to
+-- the parent zone, or false for a known map with no zone underneath. patchZoneNames maps the name
+-- the client reports for such a map (GetRealZoneText inside a cave) to the parent zone's name, or
+-- false when there is none; names that are also real zones (the "Orgrimmar" cave) are left out so
+-- the real zone wins.
+local activePatchMaps, patchZoneNames = {}, {}
+for mapFile, name in pairs(foundPatchMaps) do
+	local pm = patch_maps[mapFile]
+	local parent = pm and mapFileToZone[pm[1]]
+	if parent then
+		activePatchMaps[mapFile] = { zone = parent, sx = pm[2], ox = pm[3], sy = pm[4], oy = pm[5] }
+		if not rawget(zoneList, name) then
+			patchZoneNames[name] = parent
+		end
+	else
+		activePatchMaps[mapFile] = false
+		if not rawget(zoneList, name) then
+			patchZoneNames[name] = false
+		end
+	end
+end
+
 GatherMate.zoneData = zoneList
 GatherMate.continentData = continentList
 GatherMate.specialZones = specialZones
+GatherMate.patchMaps = activePatchMaps
+GatherMate.patchZoneNames = patchZoneNames
 zone_data = nil
 
 --[[
@@ -614,7 +717,7 @@ local node_textures = {
 		[504] = icon_path.."Treasure\\chest.tga",
 		[505] = icon_path.."Treasure\\chest.tga",
 		[506] = icon_path.."Treasure\\chest.tga",
-		[507] = icon_path.."Treasure\\hest.tga",
+		[507] = icon_path.."Treasure\\chest.tga",
 		[508] = icon_path.."Treasure\\chest.tga",
 		[509] = icon_path.."Treasure\\chest.tga",
 		[510] = icon_path.."Treasure\\chest.tga",
@@ -635,7 +738,7 @@ local node_textures = {
 		[525] = icon_path.."Treasure\\mushroom.tga",
 		[526] = icon_path.."Treasure\\treasure.tga",
 		[527] = icon_path.."Treasure\\treasure.tga",
-		[528] = icon_path.."Treasure\\tresure.tga",
+		[528] = icon_path.."Treasure\\treasure.tga",
 		[529] = icon_path.."Treasure\\treasure.tga",
 		[530] = icon_path.."Treasure\\treasure.tga",
 		[531] = icon_path.."Treasure\\egg.tga",	
@@ -658,20 +761,20 @@ local node_minharvest = {
 		[205] = 155,
 		[206] = 175,
 		[207] = 175,
-		[208] = 230,
+		[208] = 205,
 		[209] = 75,
 		[210] = 155,
 		[211] = 230,
 		[212] = 275,
 		[213] = 245,
-		[214] = 245,
-		[215] = 275,
+		[214] = 230,
+		[215] = 255,
 		[216] = 275,
 		[217] = 230,
 		[218] = 75,
 		[219] = 65,
 		[220] = 150,
-		[221] = 300,
+		[221] = 275,
 		[222] = 325,
 		[223] = 350,
 		[224] = 375,
@@ -745,8 +848,8 @@ local node_minharvest = {
 		[449] = 385,
 		[450] = 375,
 		[451] = 360,
-		[452] = 415,
-		[452] = 425,
+		[452] = 400,
+		[453] = 450,
 	},
 	["Treasure"] = {
 	},

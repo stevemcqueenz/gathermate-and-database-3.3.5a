@@ -2,16 +2,22 @@
 local GatherMateData = LibStub("AceAddon-3.0"):NewAddon("GatherMate_Data")
 local GatherMate = LibStub("AceAddon-3.0"):GetAddon("GatherMate")
 
-local bcZones = {
-	[15] = true,
-	[18] = true,
-	[21] = true,
-	[22] = true,
-	[40] = true,
-	[47] = true,
-	[56] = true,
-	[58] = true,
-	[61] = true,
+local bcZones = { -- GatherMate zone IDs (Constants.lua zone_data)
+	[7] = true,  -- Azuremyst Isle
+	[15] = true, -- Blade's Edge Mountains
+	[18] = true, -- Shattrath City
+	[21] = true, -- Nagrand
+	[22] = true, -- Terokkar Forest
+	[23] = true, -- Eversong Woods
+	[24] = true, -- Silvermoon City
+	[33] = true, -- The Exodar
+	[40] = true, -- Hellfire Peninsula
+	[47] = true, -- Shadowmoon Valley
+	[51] = true, -- Bloodmyst Isle
+	[56] = true, -- Netherstorm
+	[57] = true, -- Ghostlands
+	[58] = true, -- Zangarmarsh
+	[65] = true, -- Isle of Quel'Danas (was 61, which is Searing Gorge)
 }
 local wrathZones = {
 	[66] = true,
@@ -51,9 +57,27 @@ function GatherMateData:PerformMerge(dbs,style, zoneFilter)
 	GatherMate:SendMessage("GatherMateDataImport")
 	--GatherMate:CleanupDB()
 end
+--[[
+	Overwrite: empty the database before importing. With an expansion filter only that
+	expansion's zones are emptied, so the other expansions' nodes are kept.
+]]
+local function clearForImport(nodeType, zoneFilter)
+	if not zoneFilter then
+		GatherMate:ClearDB(nodeType)
+		return
+	end
+	if GatherMate.db.profile.dbLocks[nodeType] then return end -- same lock check as ClearDB
+	local db = GatherMate.gmdbs[nodeType]
+	local extra = GatherMateExtraDB and GatherMateExtraDB[nodeType]
+	for zoneID in pairs(zoneFilter) do
+		db[zoneID] = nil
+		if extra then extra[zoneID] = nil end
+	end
+end
+
 -- Insert mining data
 function GatherMateData:MergeMines(clear,zoneFilter)
-	if clear then GatherMate:ClearDB("Mining") end
+	if clear then clearForImport("Mining", zoneFilter) end
 	for zoneID, node_table in pairs(GatherMateDataMineDB) do
 		if zoneFilter and zoneFilter[zoneID] or not zoneFilter then
 			for coord, nodeID in pairs(node_table) do
@@ -74,7 +98,7 @@ end
 
 -- herbs
 function GatherMateData:MergeHerbs(clear,zoneFilter)
-	if clear then GatherMate:ClearDB("Herb Gathering") end
+	if clear then clearForImport("Herb Gathering", zoneFilter) end
 	for zoneID, node_table in pairs(GatherMateDataHerbDB) do
 		if zoneFilter and zoneFilter[zoneID] or not zoneFilter then
 			for coord, nodeID in pairs(node_table) do
@@ -95,7 +119,7 @@ end
 
 -- gases
 function GatherMateData:MergeGases(clear,zoneFilter)
-	if clear then GatherMate:ClearDB("Extract Gas") end
+	if clear then clearForImport("Extract Gas", zoneFilter) end
 	for zoneID, node_table in pairs(GatherMateDataGasDB) do
 		if zoneFilter and zoneFilter[zoneID] or not zoneFilter then
 			for coord, nodeID in pairs(node_table) do
@@ -107,7 +131,7 @@ end
 
 -- fish
 function GatherMateData:MergeFish(clear,zoneFilter)
-	if clear then GatherMate:ClearDB("Fishing") end
+	if clear then clearForImport("Fishing", zoneFilter) end
 	for zoneID, node_table in pairs(GatherMateDataFishDB) do
 		if zoneFilter and zoneFilter[zoneID] or not zoneFilter then
 			for coord, nodeID in pairs(node_table) do
@@ -117,7 +141,7 @@ function GatherMateData:MergeFish(clear,zoneFilter)
 	end
 end
 function GatherMateData:MergeTreasure(clear,zoneFilter)
-	if clear then GatherMate:ClearDB("Treasure") end
+	if clear then clearForImport("Treasure", zoneFilter) end
 	for zoneID, node_table in pairs(GatherMateDataTreasureDB) do
 		if zoneFilter and zoneFilter[zoneID] or not zoneFilter then
 			for coord, nodeID in pairs(node_table) do

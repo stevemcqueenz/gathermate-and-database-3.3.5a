@@ -57,6 +57,7 @@ local texture_to_skill = {}
 local function recyclePin(pin)
 	pin:Hide()
 	pin.coords = nil
+	pin.mapX, pin.mapY = nil, nil
 	pin.nodeType = nil
 	pin.zone = nil
 	pin.title = nil
@@ -185,7 +186,9 @@ end
 local function addTomTomWaypoint(button,pin)
 	if TomTom then
 		local c, z = GetCurrentMapContinent(), GetCurrentMapZone()
-		local x, y = GatherMate:getXY(pin.coords)
+		-- the pin's position on the map shown (differs from its stored coords on a patch-M map)
+		local x, y = pin.mapX, pin.mapY
+		if not x then x, y = GatherMate:getXY(pin.coords) end
 		TomTom:AddZWaypoint(c, z, x*100, y*100, pin.title, nil, true, true)
 	end
 end
@@ -508,11 +511,14 @@ end
 --[[
 	Add a pin to the world map
 ]]
-function Display:addWorldPin(coord, nodeID, nodeType, zone, index)
+function Display:addWorldPin(coord, nodeID, nodeType, zone, index, mapX, mapY)
 	local pin = worldmapPins[index]
 	if not pin then
 		pin = self:getMapPin()
-		local x, y = GatherMate:getXY(coord)
+		-- position on the map being shown: the node's own coords, or converted ones on a patch-M map
+		local x, y = mapX, mapY
+		if not x then x, y = GatherMate:getXY(coord) end
+		pin.mapX, pin.mapY = x, y
 		pin.coords = coord
 		pin.title = GatherMate:GetNameForNode(nodeType, nodeID)
 		pin.zone = zone
@@ -706,13 +712,14 @@ function Display:UpdateIconPositions()
 	-- we have no active minimap pins, just return early
 	if minimapPinCount == 0 then return end
 	
-	-- get current player position
-	local x, y = GetPlayerMapPosition("player")
-	-- if position is 0, the player changed the worldmap to another zone, just keep the old values
-	if (x == 0 or y == 0 or GetCurrentMapZone() == 0) and not specialZones[zone] then
+	-- get current player position (converted on patch-M cave/start maps)
+	local playerZone, x, y = GatherMate:GetPlayerZonePosition()
+	-- if position is 0, the player changed the worldmap to another zone, just keep the old values.
+	-- Same if the zone no longer matches the pins on the minimap (the next full update fixes that).
+	if playerZone ~= zone or ((x == 0 or y == 0 or GetCurrentMapZone() == 0) and not specialZones[zone]) then
 		x, y = lastX, lastY
 	end
-	
+
 	-- for rotating minimap support
 	local facing
 	if rotateMinimap then
@@ -724,7 +731,7 @@ function Display:UpdateIconPositions()
 	else
 		facing = lastFacing
 	end
-	
+
 	local refresh
 	
 	local newScale = Minimap:GetScale()
@@ -765,15 +772,16 @@ end
 function Display:UpdateMiniMap(force)
 	if not db.showMinimap or not Minimap:IsVisible() or inInstance then return end
 	
-	-- update our zone info
-	zone = GetRealZoneText()
-	if not zone or zone == "" or not rawget(zoneData, zone) then 
+	-- update our zone info and get current player position
+	-- (on patch-M cave/start maps both are converted to the normal zone the map lies in)
+	local x, y
+	zone, x, y = GatherMate:GetPlayerZonePosition()
+	-- (zone ID 0 is the shared bucket of unknown zones: nothing there belongs on this minimap)
+	if not zone or zone == "" or not rawget(zoneData, zone) or zoneData[zone][3] == 0 then
 		zone = nil
-		return 
+		return
 	end
-	
-	-- get current player position
-	local x, y = GetPlayerMapPosition("player")
+
 	-- if position is 0, the player changed the worldmap to another zone, just keep the old values
 	if (x == 0 or y == 0 or GetCurrentMapZone() == 0) and not specialZones[zone] then
 		x, y = lastX, lastY
@@ -863,11 +871,26 @@ function Display:UpdateWorldMap(force)
 	if not db.showWorldMap then clearpins(worldmapPins) return end
 
 	local zname = continentData[GetCurrentMapContinent()][GetCurrentMapZone()]
+	-- mapKey identifies the map being drawn: the zone name, or the map file for a patch-M map
+	-- (several patch maps share one parent zone, and the parent has its own map too)
+	local mapKey, pm = zname, nil
+	if zname then
+		local mapFile = GetMapInfo()
+		pm = GatherMate.patchMaps[mapFile or ""]
+		if pm then
+			zname, mapKey = pm.zone, mapFile -- show the parent zone's nodes on the patch map
+		elseif pm == false then
+			zname = nil -- patch map with no 3.3.5a zone underneath
+		end
+	end
 	if not zname then clearpins(worldmapPins) return end -- player is not viewing a zone map of a continent
+	-- continent overview or a zone without data: these resolve to zone ID 0, the shared bucket of
+	-- unknown zones, whose nodes don't belong to this map
+	if zoneData[zname][3] == 0 then clearpins(worldmapPins) return end
 
-	if not rememberForce and lastDrawnWorldMap == zname then return end -- already drawn last time, and not forced
+	if not rememberForce and lastDrawnWorldMap == mapKey then return end -- already drawn last time, and not forced
 
-	if lastDrawnWorldMap ~= zname then
+	if lastDrawnWorldMap ~= mapKey then
 		clearpins(worldmapPins) -- viewing different zone, so clear all the pins, else don't clear and just do pin deltas
 	end
 	worldmapWidth = WorldMapButton:GetWidth()
@@ -878,7 +901,16 @@ function Display:UpdateWorldMap(force)
 	for i,db_type in pairs(GatherMate.db_types) do
 		if GatherMate.Visible[db_type] then
 			for coord, nodeID in GatherMate:GetNodesForZone(zname, db_type) do
-				self:addWorldPin(coord, nodeID, db_type, zname, (i * 1e9) + coord).keep = true
+				if pm then
+					-- patch map: place the parent zone's node on it, if it lies within the map
+					local x, y = GatherMate:getXY(coord)
+					x, y = (x - pm.ox) / pm.sx, (y - pm.oy) / pm.sy
+					if x >= 0 and x <= 1 and y >= 0 and y <= 1 then
+						self:addWorldPin(coord, nodeID, db_type, zname, (i * 1e9) + coord, x, y).keep = true
+					end
+				else
+					self:addWorldPin(coord, nodeID, db_type, zname, (i * 1e9) + coord).keep = true
+				end
 			end
 		end
 	end
@@ -900,7 +932,7 @@ function Display:UpdateWorldMap(force)
 		end
 		lastScale, lastAlphaPref = scale, alpha
 	end
-	lastDrawnWorldMap = zname -- record last drawn zone name
+	lastDrawnWorldMap = mapKey -- record last drawn map
 	rememberForce = false
 end
 
